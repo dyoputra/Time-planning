@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Project Time Planner</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-size: 13px;
+    background: #f0f0f0;
+    color: #000;
+  }
+
+  .toolbar {
+    background: #e8e8e8;
+    border-bottom: 1px solid #aaa;
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .toolbar span {
+    font-size: 13px;
+    font-weight: 600;
+    color: #222;
+    margin-right: 8px;
+  }
+
+  .btn {
+    font-family: inherit;
+    font-size: 12px;
+    padding: 4px 12px;
+    background: #fff;
+    border: 1px solid #aaa;
+    cursor: pointer;
+    border-radius: 2px;
+  }
+  .btn:hover { background: #d8e8ff; border-color: #4a7fcb; }
+  .btn-add { background: #dff0d8; border-color: #5a9a3a; color: #2a6a1a; }
+  .btn-add:hover { background: #c8e8b8; }
+  .btn-del { background: #fde8e8; border-color: #c04040; color: #8a2020; }
+  .btn-del:hover { background: #f8d0d0; }
+
+  .wrap { overflow-x: auto; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    min-width: 700px;
+  }
+
+  thead tr { background: #d0d8e8; }
+
+  thead th {
+    border: 1px solid #9aaccc;
+    padding: 5px 8px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 12px;
+    color: #1a2a4a;
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  thead th.col-id { width: 36px; text-align: center; }
+  thead th.col-name { min-width: 240px; }
+  thead th.col-dur { width: 80px; }
+  thead th.col-start { width: 110px; }
+  thead th.col-finish { width: 110px; }
+  thead th.col-pred { width: 60px; }
+  thead th.col-status { width: 110px; }
+  thead th.col-res { min-width: 140px; }
+
+  tbody tr { border-bottom: 1px solid #d8d8d8; }
+  tbody tr:hover { background: #eef4ff; }
+  tbody tr.selected { background: #c8dcf8 !important; }
+
+  tbody td {
+    border-right: 1px solid #d8d8d8;
+    border-left: 1px solid #d8d8d8;
+    padding: 3px 6px;
+    vertical-align: middle;
+  }
+
+  tbody td.col-id {
+    text-align: center;
+    color: #666;
+    font-size: 12px;
+    background: #f4f4f4;
+    border-right: 1px solid #bbb;
+  }
+
+  .editable {
+    outline: none;
+    width: 100%;
+    background: transparent;
+    border: none;
+    font-family: inherit;
+    font-size: 13px;
+    color: inherit;
+    cursor: pointer;
+    padding: 1px 2px;
+  }
+  .editable:focus {
+    background: #fffbe6;
+    outline: 1px solid #e8b800;
+    cursor: text;
+  }
+
+  input[type="date"].editable { font-size: 12px; }
+
+  .status-sel {
+    font-family: inherit;
+    font-size: 12px;
+    border: 1px solid #bbb;
+    border-radius: 2px;
+    padding: 2px 4px;
+    background: #fff;
+    width: 100%;
+    cursor: pointer;
+  }
+
+  tfoot td {
+    background: #f0f0f0;
+    border-top: 2px solid #aaa;
+    padding: 5px 8px;
+    font-size: 12px;
+    color: #555;
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span>📋 Project Time Planner</span>
+  <button class="btn btn-add" onclick="addRow()">+ Tambah Baris</button>
+  <button class="btn btn-add" onclick="addGroup()">+ Tambah Group</button>
+  <button class="btn btn-del" onclick="deleteSelected()">✕ Hapus Baris</button>
+  <button class="btn" onclick="indentMore()">→ Indent</button>
+  <button class="btn" onclick="indentLess()">← Outdent</button>
+  <button class="btn" onclick="exportCSV()">⬇ Export CSV</button>
+</div>
+
+<div class="wrap">
+<table id="planTable">
+  <thead>
+    <tr>
+      <th class="col-id">#</th>
+      <th class="col-name">Task Name</th>
+      <th class="col-dur">Duration</th>
+      <th class="col-start">Start</th>
+      <th class="col-finish">Finish</th>
+      <th class="col-pred">Pred.</th>
+      <th class="col-status">Status</th>
+      <th class="col-res">Resource Names</th>
+    </tr>
+  </thead>
+  <tbody id="tbody"></tbody>
+  <tfoot>
+    <tr><td colspan="8" id="footerInfo"></td></tr>
+  </tfoot>
+</table>
+</div>
+
+<script>
+let tasks = [
+  { id:1,  name:'Research',                              indent:0, dur:'7 days',   start:'2026-04-05', finish:'2026-04-11', pred:'',  status:'progress', res:'' },
+  { id:2,  name:'Project 1: Capabilities of HIL system', indent:1, dur:'7 days',   start:'2026-04-05', finish:'2026-04-11', pred:'',  status:'progress', res:'' },
+  { id:3,  name:'Configure Simulink and C++',            indent:2, dur:'2 days',   start:'2026-04-05', finish:'2026-04-06', pred:'',  status:'done',     res:'Eng 1, Eng 4' },
+  { id:4,  name:'Analog Loopback',                       indent:2, dur:'0.5 days', start:'2026-04-07', finish:'2026-04-07', pred:'3', status:'done',     res:'Eng 2, Eng 3' },
+  { id:5,  name:'Loopback Experiments',                  indent:2, dur:'1 day',    start:'2026-04-07', finish:'2026-04-08', pred:'4', status:'progress', res:'Eng 4' },
+  { id:6,  name:'Laser Cut Part',                        indent:1, dur:'4 days',   start:'2026-04-08', finish:'2026-04-11', pred:'',  status:'progress', res:'' },
+  { id:7,  name:'Submit AutoCad Drawing',                indent:2, dur:'1 day',    start:'2026-04-08', finish:'2026-04-08', pred:'',  status:'done',     res:'' },
+  { id:8,  name:'Correct Drawing (as needed)',           indent:2, dur:'1 day',    start:'2026-04-09', finish:'2026-04-09', pred:'7', status:'todo',     res:'' },
+  { id:9,  name:'Cut Part with Laser',                   indent:2, dur:'1 day',    start:'2026-04-10', finish:'2026-04-10', pred:'',  status:'todo',     res:'' },
+  { id:10, name:'Report 1',                              indent:2, dur:'0.4 days', start:'2026-04-08', finish:'2026-04-08', pred:'',  status:'todo',     res:'Eng 1, Eng 2' },
+  { id:11, name:'Project 2: Learn Specification',        indent:1, dur:'1 day',    start:'2026-04-12', finish:'2026-04-12', pred:'',  status:'todo',     res:'' },
+  { id:12, name:'Project 3: Learn Concept Generation',   indent:1, dur:'1 day',    start:'2026-04-12', finish:'2026-04-12', pred:'',  status:'todo',     res:'' },
+  { id:13, name:'Requirements',                          indent:0, dur:'1 day',    start:'2026-04-13', finish:'2026-04-13', pred:'',  status:'todo',     res:'' },
+  { id:14, name:'Concept Generation',                    indent:0, dur:'1 day',    start:'2026-04-14', finish:'2026-04-14', pred:'',  status:'todo',     res:'' },
+  { id:15, name:'Design',                                indent:0, dur:'2 days',   start:'2026-04-15', finish:'2026-04-16', pred:'',  status:'todo',     res:'' },
+  { id:16, name:'Build Prototype',                       indent:0, dur:'3 days',   start:'2026-04-17', finish:'2026-04-19', pred:'',  status:'todo',     res:'' },
+  { id:17, name:'Testing',                               indent:0, dur:'2 days',   start:'2026-04-20', finish:'2026-04-21', pred:'',  status:'todo',     res:'' },
+  { id:18, name:'Safety Analysis',                       indent:0, dur:'1 day',    start:'2026-04-22', finish:'2026-04-22', pred:'',  status:'todo',     res:'' },
+  { id:19, name:'Final Report',                          indent:0, dur:'2 days',   start:'2026-04-23', finish:'2026-04-24', pred:'',  status:'todo',     res:'' },
+];
+
+let nextId = 20;
+let selectedId = null;
+
+const statusOpts  = ['todo','progress','done','late'];
+const statusLabel = { todo:'Belum mulai', progress:'Berjalan', done:'Selesai', late:'Terlambat' };
+
+function today() { return new Date().toISOString().split('T')[0]; }
+function esc(s)  { return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+function getNameStyle(indent) {
+  const weight = indent === 0 ? '700' : indent === 1 ? '600' : '400';
+  const pl = 8 + indent * 16;
+  return `font-weight:${weight};padding-left:${pl}px`;
+}
+
+function getPrefix(indent) {
+  return indent <= 1 ? '− ' : '';
+}
+
+function render() {
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  tasks.forEach((t, i) => {
+    const tr = document.createElement('tr');
+    tr.dataset.id = t.id;
+    if (t.id === selectedId) tr.classList.add('selected');
+    tr.onclick = (e) => { if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT') selectRow(t.id); };
+
+    tr.innerHTML = `
+      <td class="col-id" onclick="selectRow(${t.id})">${i + 1}</td>
+      <td style="${getNameStyle(t.indent)}">
+        ${getPrefix(t.indent)}<input class="editable" value="${esc(t.name)}" onchange="update(${t.id},'name',this.value)" style="font-weight:inherit;width:calc(100% - 14px)" />
+      </td>
+      <td><input class="editable" value="${esc(t.dur)}" onchange="update(${t.id},'dur',this.value)" /></td>
+      <td><input class="editable" type="date" value="${t.start}" onchange="update(${t.id},'start',this.value)" /></td>
+      <td><input class="editable" type="date" value="${t.finish}" onchange="update(${t.id},'finish',this.value)" /></td>
+      <td><input class="editable" value="${esc(t.pred)}" onchange="update(${t.id},'pred',this.value)" style="text-align:center" /></td>
+      <td>
+        <select class="status-sel" onchange="update(${t.id},'status',this.value)">
+          ${statusOpts.map(s => `<option value="${s}"${t.status===s?' selected':''}>${statusLabel[s]}</option>`).join('')}
+        </select>
+      </td>
+      <td><input class="editable" value="${esc(t.res)}" onchange="update(${t.id},'res',this.value)" /></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  updateFooter();
+}
+
+function update(id, field, value) {
+  const t = tasks.find(t => t.id === id);
+  if (t) t[field] = value;
+  updateFooter();
+}
+
+function selectRow(id) {
+  selectedId = (selectedId === id) ? null : id;
+  render();
+}
+
+function addRow() {
+  const idx = tasks.findIndex(t => t.id === selectedId);
+  const ref = idx >= 0 ? tasks[idx] : tasks[tasks.length - 1];
+  const indent = ref ? ref.indent : 0;
+  const newTask = { id: nextId++, name: 'Tugas baru', indent, dur: '1 day', start: today(), finish: today(), pred: '', status: 'todo', res: '' };
+  if (idx >= 0) tasks.splice(idx + 1, 0, newTask);
+  else tasks.push(newTask);
+  selectedId = newTask.id;
+  render();
+}
+
+function addGroup() {
+  const newTask = { id: nextId++, name: 'Group baru', indent: 0, dur: '', start: today(), finish: today(), pred: '', status: 'todo', res: '' };
+  tasks.push(newTask);
+  selectedId = newTask.id;
+  render();
+}
+
+function deleteSelected() {
+  if (!selectedId) { 
+    alert('Pilih baris terlebih dahulu.'); 
+    return; 
+  }
+  tasks = tasks.filter(t => t.id !== selectedId);
+  selectedId = null;
+  render();
+}
+
+function indentMore() {
+  const t = tasks.find(t => t.id === selectedId);
+  if (t && t.indent < 3) { t.indent++; render(); }
+}
+
+function indentLess() {
+  const t = tasks.find(t => t.id === selectedId);
+  if (t && t.indent > 0) { t.indent--; render(); }
+}
+
+function updateFooter() {
+  const total    = tasks.length;
+  const done     = tasks.filter(t => t.status === 'done').length;
+  const progress = tasks.filter(t => t.status === 'progress').length;
+  const late     = tasks.filter(t => t.status === 'late').length;
+  document.getElementById('footerInfo').textContent =
+    `Total: ${total} tugas  |  Selesai: ${done}  |  Berjalan: ${progress}  |  Terlambat: ${late}  —  Klik # untuk memilih baris, klik sel untuk mengedit`;
+}
+
+function exportCSV() {
+  const header = ['No','Task Name','Duration','Start','Finish','Predecessor','Status','Resource Names'];
+  const rows = tasks.map((t, i) => [
+    i+1,
+    '"' + t.name.replace(/"/g,'""') + '"',
+    t.dur, t.start, t.finish, t.pred,
+    statusLabel[t.status],
+    '"' + (t.res||'').replace(/"/g,'""') + '"'
+  ].join(','));
+  const csv = [header.join(','), ...rows].join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'project-plan.csv';
+  a.click();
+}
+
+render();
+</script>
+</body>
+</html>
